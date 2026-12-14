@@ -5,22 +5,30 @@
 | 项目 | 值 |
 |---|---|
 | 文件 | `cv-site/public/audio/bgm.mp3` |
-| 大小 | 3,485,364 B（3.32 MiB） |
-| 格式 | MP3 CBR 96 kb/s，44 100 Hz，2 声道 |
+| 大小 | 6,970,516 B（6.65 MiB） |
+| 格式 | MP3 CBR 192 kb/s，44 100 Hz，2 声道 |
 | 时长 | 290.41 s（4:50）——原曲 299.37 s，**开头裁掉 9 s** |
-| 响度 | -17.5 LUFS，真峰值 -4.5 dBTP |
+| 响度 | -18.2 LUFS，真峰值 -9.7 dBTP（两遍线性归一，不做动态压缩） |
 | 文件内淡变 | 首 0.25 s 淡入、尾 2.5 s 淡出（播放器本身还有 4 s / 3 s 的淡变） |
+
+> 源音轨（B 站）本身只有约 72 kb/s AAC、高频到 15.6 kHz 为止。现在这版是从原始视频重新解码、以 192 kb/s 编码，并去掉了上一版“96 kb/s 二次编码”的损失；若还要再上一个台阶，需要更高码率/无损的源文件（FLAC 等）。
 
 ## 来源与处理
 
 - 源：B 站视频（`cid=43403250064`，页面 `BV1ta4J6TET9`）的**音轨**；页面不出现任何 B 站链接或播放器。
-- 处理：提取音轨 → 跳过前 9 s → `afade` 0.25 s / 2.5 s → `loudnorm I=-18:TP=-1.5:LRA=11` → `libmp3lame 96k`。
+- 处理：提取音轨 → 跳过前 9 s → `afade` 0.25 s / 2.5 s → 两遍 `loudnorm`（第二遍 `linear=true`，只做线性增益，不压动态）→ `libmp3lame 192k`。
 - 重新生成的命令（ffmpeg 在 PATH 中即可）：
 
 ```bash
+# 第一遍：测量
+ffmpeg -i source.mp4 -vn -ss 9 \
+  -af "afade=t=in:st=0:d=0.25,afade=t=out:st=287.87:d=2.5,loudnorm=I=-18:TP=-1.5:LRA=11:print_format=json" \
+  -f null -
+
+# 第二遍：按测得值线性归一 + 编码（实测值：-7.17 LUFS / TP 1.54 / LRA 2.30 / thresh -17.21）
 ffmpeg -y -i source.mp4 -vn -ss 9 \
-  -af "afade=t=in:st=0:d=0.25,afade=t=out:st=287.87:d=2.5,loudnorm=I=-18:TP=-1.5:LRA=11" \
-  -ar 44100 -ac 2 -c:a libmp3lame -b:a 96k public/audio/bgm.mp3
+  -af "afade=t=in:st=0:d=0.25,afade=t=out:st=287.87:d=2.5,loudnorm=I=-18:TP=-1.5:LRA=11:measured_I=-7.17:measured_TP=1.54:measured_LRA=2.30:measured_thresh=-17.21:linear=true" \
+  -ar 44100 -ac 2 -c:a libmp3lame -b:a 192k public/audio/bgm.mp3
 ```
 
 ## 播放策略（进站自动播放 + 4 s 渐入）
@@ -28,7 +36,6 @@ ffmpeg -y -i source.mp4 -vn -ss 9 \
 1. 页面加载约 **0.9 s** 后尝试 `audio.play()`；音量从 **0** 用 **4 s** 按平方曲线升到 **0.294**（比原来的 0.42 低 30%，前两秒几乎听不见）。
 2. 浏览器若拦截**有声**自动播放（Chrome/Safari 对新访客默认如此）：
    - 自动降级为**静音自动播放**，音轨已经在走；
-   - 页头出现「点击开启声音」提示；
    - **滚动滚轮 / 手指滑动 / 点击 / 按键**任一动作都会取消静音，并同样从 0 用 4 s 淡入。
 3. 若连静音自动播放都被拒绝（少数环境），则等第一次**点击或按键**直接开始，并同样淡入。
    （按 HTML 规范，滚动/滚轮不算"用户激活"，这种环境下单靠滚轮无法启动声音。）
@@ -39,7 +46,7 @@ ffmpeg -y -i source.mp4 -vn -ss 9 \
 
 ## 性能代价
 
-为了让音乐"进来就响"，`<audio preload="auto">` 会在首屏就下载这 3.32 MB；整站产物约 3.89 MB。如果以后更在意首屏速度，可以降到 64 kb/s（≈2.3 MB）、改成点击后才加载，或者接受"静音开场、点一下才播"。
+为了让音乐"进来就响"，`<audio preload="auto">` 会在首屏就下载这 6.65 MB；整站产物约 7.21 MB。如果以后更在意首屏速度，可以降到 64 kb/s、改成点击后才加载，或者接受"静音开场、点一下才播"。
 
 ## 版权
 
