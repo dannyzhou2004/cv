@@ -408,6 +408,7 @@ html[lang^='zh'] .hero-name[data-latin='true'] {
 }
 
 .music-wrap {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
@@ -1853,10 +1854,104 @@ html[lang^='zh'] .award-title {
   }
 }
 
+/* --- opt-in music pointer -------------------------------------------------- */
+
+.music-hint {
+  position: absolute;
+  top: calc(100% + 0.45rem);
+  right: -0.15rem;
+  z-index: 70;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.05rem;
+  pointer-events: none;
+  transition: opacity 0.9s var(--ease), transform 0.9s var(--ease);
+}
+
+.music-hint[hidden] {
+  display: none;
+}
+
+.music-hint.is-leaving {
+  opacity: 0;
+  transform: translateY(-0.35rem);
+}
+
+.music-hint-arrow {
+  width: 3.4rem;
+  height: 2.5rem;
+  margin-right: 0.35rem;
+  color: var(--copper);
+  animation: hint-bob 2.6s ease-in-out infinite;
+}
+
+.music-hint-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.32rem;
+  padding: 0.42rem 0.72rem 0.4rem;
+  border: 1px solid color-mix(in srgb, var(--hair) 82%, transparent);
+  border-radius: 0.95rem 0.95rem 0.35rem 0.95rem;
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  backdrop-filter: blur(12px) saturate(1.2);
+  box-shadow: var(--shadow-soft);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  letter-spacing: 0.01em;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.music-hint-bolt {
+  width: 0.8rem;
+  height: 0.8rem;
+  flex: none;
+  color: var(--copper);
+}
+
+.music-hint-dots {
+  color: var(--copper);
+  letter-spacing: -0.02em;
+}
+
+@keyframes hint-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-3px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .music-hint {
+    transition: none;
+  }
+
+  .music-hint-arrow {
+    animation: none;
+  }
+}
+
 /* Vertically centre the tools when the wide nav is hidden. */
 @media (max-width: 719px) {
   .header-tools {
     margin-inline: auto;
+  }
+
+  .music-hint {
+    left: -0.1rem;
+    right: auto;
+    align-items: flex-start;
+  }
+
+  .music-hint-arrow {
+    margin-right: 0;
+    margin-left: 0.35rem;
+    scale: -1 1;
   }
 }
 
@@ -1866,6 +1961,10 @@ html[lang^='zh'] .award-title {
   }
 
   .copy-toast {
+    display: none !important;
+  }
+
+  .music-hint {
     display: none !important;
   }
 

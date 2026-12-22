@@ -194,38 +194,18 @@ function initNav(): void {
 /* --- background music ----------------------------------------------------- */
 
 /**
- * The track starts on its own, but quietly: `play()` from 0, then a slow
- * quadratic ramp to a low target volume, so it grows in instead of blasting.
- *
- * Browsers block audible autoplay until the page has "user activation".
- * Scrolling is NOT activation (per spec), so a wheel event alone cannot unlock
- * sound; what it can do is make an already-rolling muted track audible. That is
- * why the trigger list below mixes wheel/touch scroll with click/key: whichever
- * the visitor uses first, the music fades in from zero.
+ * Opt-in: nothing plays until the equaliser button is clicked. The first click
+ * starts at volume 0 and eases up over 4 s; pausing fades out over 0.9 s; the
+ * loop boundary fades out and back in so there is no sudden volume jump.
  */
 const MUSIC_TARGET_VOLUME = 0.294;
 const MUSIC_FADE_IN_MS = 4000;
 const MUSIC_FADE_OUT_MS = 900;
-const MUSIC_START_DELAY_MS = 900;
 const MUSIC_END_FADE_MS = 3000;
 
-/** Inputs that show the visitor is engaging with the page. */
-const MUSIC_INTENT_EVENTS: ReadonlyArray<[string, AddEventListenerOptions]> = [
-  ['wheel', { capture: true, passive: true }],
-  ['scroll', { capture: true, passive: true }],
-  ['touchmove', { capture: true, passive: true }],
-  ['pointerdown', { capture: true }],
-  ['keydown', { capture: true }],
-];
-
-/**
- * Only these count as "user activation" per the HTML spec. Scrolling does not,
- * so when playback has not started at all we must wait for a click/key press.
- */
-const MUSIC_ACTIVATION_EVENTS: ReadonlyArray<[string, AddEventListenerOptions]> = [
-  ['pointerdown', { capture: true }],
-  ['keydown', { capture: true }],
-];
+/** The little "thunder music" pointer: leaves shortly after scrolling starts. */
+const HINT_SCROLL_DELAY_MS = 600;
+const HINT_EXIT_MS = 900;
 
 function initMusic(): void {
   const audio = doc.querySelector<HTMLAudioElement>('[data-audio]');
@@ -236,12 +216,8 @@ function initMusic(): void {
   const pauseLabel = button.dataset.labelPause ?? 'Pause background music';
 
   let playing = false;
-  let needsGesture = false;
-  let userPaused = false;
   let ending = false;
-  let lastWake = 0;
   let fadeId = 0;
-  let unbindIntent: (() => void) | null = null;
 
   const setUi = (): void => {
     button.classList.toggle('is-playing', playing);
@@ -262,64 +238,10 @@ function initMusic(): void {
     }, 60);
   };
 
-  const clearIntent = (): void => {
-    if (!unbindIntent) return;
-    unbindIntent();
-    unbindIntent = null;
-  };
-
-  const bindIntent = (
-    handler: EventListener,
-    events: ReadonlyArray<[string, AddEventListenerOptions]> = MUSIC_INTENT_EVENTS,
-  ): void => {
-    clearIntent();
-    for (const [type, options] of events) {
-      window.addEventListener(type, handler, options);
-    }
-    unbindIntent = () => {
-      for (const [type, options] of events) {
-        window.removeEventListener(type, handler, options);
-      }
-    };
-  };
-
-  const start = async (audible: boolean): Promise<boolean> => {
-    audio.volume = 0;
-    audio.muted = !audible;
-    try {
-      await audio.play();
-    } catch {
-      audio.muted = false;
-      return false;
-    }
-    playing = true;
-    userPaused = false;
-    setUi();
-    if (audible) {
-      ramp(MUSIC_TARGET_VOLUME, MUSIC_FADE_IN_MS);
-    } else {
-      needsGesture = true;
-    }
-    return true;
-  };
-
-  /** The muted track is already rolling: unmute on the first scroll/click/key. */
-  const enableSound = (): void => {
-    if (userPaused || !needsGesture) return;
-    needsGesture = false;
-    audio.muted = false;
-    audio.volume = 0;
-    ramp(MUSIC_TARGET_VOLUME, MUSIC_FADE_IN_MS);
-    clearIntent();
-  };
-
   button.addEventListener('click', () => {
     if (playing) {
-      userPaused = true;
       playing = false;
-      needsGesture = false;
       ending = false;
-      clearIntent();
       ramp(0, MUSIC_FADE_OUT_MS);
       setUi();
       window.setTimeout(() => {
@@ -327,10 +249,19 @@ function initMusic(): void {
       }, MUSIC_FADE_OUT_MS + 80);
       return;
     }
-    userPaused = false;
+
     ending = false;
+    playing = true;
+    setUi();
     audio.muted = false;
-    void start(true);
+    audio.volume = 0;
+    void audio
+      .play()
+      .then(() => ramp(MUSIC_TARGET_VOLUME, MUSIC_FADE_IN_MS))
+      .catch(() => {
+        playing = false;
+        setUi();
+      });
   });
 
   /* No native `loop`: fade out over the last seconds, then restart with a fade. */
@@ -363,35 +294,38 @@ function initMusic(): void {
   });
 
   setUi();
+}
 
-  void (async () => {
-    await new Promise((resolve) => window.setTimeout(resolve, MUSIC_START_DELAY_MS));
-    if (await start(true)) return; // the browser allows sound: fade in
-    if (await start(false)) {
-      // Strict policy: rolling silently until the first scroll/click/key.
-      bindIntent(enableSound);
-      return;
-    }
-    // Even muted playback was refused (rare). The first scroll/gesture wakes it:
-    // scrolling cannot grant "activation", so start muted first, then unmute.
-    const wake = async (): Promise<void> => {
-      if (userPaused) return;
-      if (playing) {
-        if (needsGesture) enableSound();
-        return;
-      }
-      const now = performance.now();
-      if (now - lastWake < 1200) return;
-      lastWake = now;
-      audio.muted = false;
-      if (await start(true)) {
-        clearIntent();
-        return;
-      }
-      if (await start(false)) enableSound();
-    };
-    bindIntent(wake, MUSIC_INTENT_EVENTS);
-  })();
+function initMusicHint(): void {
+  const hint = doc.querySelector<HTMLElement>('[data-music-hint]');
+  if (!hint) return;
+  const music = doc.querySelector<HTMLButtonElement>('[data-music]');
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let leaving = false;
+
+  const leave = (): void => {
+    if (leaving) return;
+    leaving = true;
+    hint.classList.add('is-leaving');
+    window.setTimeout(
+      () => {
+        hint.hidden = true;
+      },
+      reduceMotion ? 0 : HINT_EXIT_MS + 40,
+    );
+  };
+
+  // The pointer explains the button; once the music is on, it has done its job.
+  music?.addEventListener('click', leave);
+
+  // Let the visitor read it for a beat after scrolling starts, then fade it out.
+  const onScroll = (): void => {
+    if (window.scrollY <= 8) return;
+    window.removeEventListener('scroll', onScroll);
+    window.setTimeout(leave, reduceMotion ? 0 : HINT_SCROLL_DELAY_MS);
+  };
+  window.addEventListener('scroll', onScroll, { passive: true });
+  if (window.scrollY > 8) leave();
 }
 
 /* --- copy e-mail ---------------------------------------------------------- */
@@ -486,6 +420,7 @@ ready(() => {
   initScrollSpy();
   initNav();
   initMusic();
+  initMusicHint();
   initCopy();
   initPrint();
 });
