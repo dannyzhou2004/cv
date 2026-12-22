@@ -17,6 +17,7 @@ interface ProjectView {
   title: string;
   role: string;
   supervisor?: string;
+  repo?: string;
   badge?: string;
   bullets: string[];
 }
@@ -54,6 +55,7 @@ function toView(project: ProjectEntry): ProjectView {
     title: project.title,
     role: project.role,
     supervisor: project.supervisor,
+    repo: project.repo,
     badge: hit ? `${hit.title}${hit.year ? ` · ${hit.year}` : ''}` : undefined,
     bullets,
   };
@@ -93,6 +95,18 @@ const views = projects.map(toView);
                   <li set:html={rich(bullet)} />
                 ))}
               </ul>
+            )}
+            {project.repo && (
+              <p class="project-repo">
+                <a href={project.repo} target="_blank" rel="noopener noreferrer">
+                  <svg viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                    <path d="M9 19c-4 1.4-4-2-5.5-2.5" />
+                    <path d="M15 21v-3.4a3 3 0 0 0-.8-2.3c2.7-.3 5.4-1.2 5.4-6a4.6 4.6 0 0 0-1.2-3.2 4.2 4.2 0 0 0-.1-3.2s-1.3-.4-4.2 1.6a12.4 12.4 0 0 0-6.2 0C4.9 2.5 3.6 2.9 3.6 2.9a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 2.3 9.3c0 4.8 2.7 5.7 5.4 6a3 3 0 0 0-.8 2.3V21" />
+                    <path d="M9.5 18.5h5" />
+                  </svg>
+                  <span>GitHub ↗</span>
+                </a>
+              </p>
             )}
           </article>
         ))

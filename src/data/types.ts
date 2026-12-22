@@ -79,6 +79,8 @@ export interface ProjectEntry {
   title: string;
   role: string;
   supervisor?: string;
+  /** Public GitHub repository, when one exists. */
+  repo?: string;
   bullets: string[];
 }
 

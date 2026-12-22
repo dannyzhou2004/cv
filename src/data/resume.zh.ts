@@ -151,6 +151,24 @@ export const zh: Resume = {
         '**答辩主讲人**；负责计算机视觉流程的**数据集准备与标注**',
       ],
     },
+    {
+      title: 'Danny Teach You to Be an Engineer — 电气工程交互式教程',
+      role: '项目负责人 · 开发者',
+      repo: 'https://github.com/dannyzhou2004/danny-teach-you-to-be-an-engineer',
+      bullets: [
+        '打造纯静态交互教程库：**游戏模电**（19 章）与**电力电子与电气传动入门**（11 章），含 3D 电路实验室',
+        '中 / 英 / 德三语，零外部 CDN，可离线运行；附自制宣传片',
+      ],
+    },
+    {
+      title: 'Wortheft Lite — 德语词书学习应用（安卓 + 网页）',
+      role: '独立项目 · 开发者',
+      repo: 'https://github.com/dannyzhou2004/wortheft-lite',
+      bullets: [
+        '打造离线可用的德语词书学习应用：内置 **A1–B2 共 2,028 词**、德中例句与本地录音',
+        '提供安卓 APK 与网页 / 离线单文件版本，支持导入自定义词书',
+      ],
+    },
   ],
   awards: [
     {
@@ -204,7 +222,7 @@ export const zh: Resume = {
     },
     {
       group: 'AI 与 Agent 工具',
-      items: ['DeepSeek Harness', 'WorkBuddy', 'Agent 工作流自动化', '独立项目开发', 'STM32 / Arduino 固件'],
+      items: ['DeepSeek Harness', 'Codex', 'Claude', 'WorkBuddy', 'Agent 工作流自动化', '独立项目开发', 'STM32 / Arduino 固件'],
     },
   ],
   coursework: [

@@ -151,6 +151,24 @@ export const en: Resume = {
         '**Main presenter at the defence**; **dataset preparation and annotation** for the computer-vision pipeline',
       ],
     },
+    {
+      title: 'Danny Teach You to Be an Engineer — Interactive Electrical Engineering Tutorials',
+      role: 'Project lead & developer',
+      repo: 'https://github.com/dannyzhou2004/danny-teach-you-to-be-an-engineer',
+      bullets: [
+        'Built a static interactive tutorial library: **Game Analogue Electronics** (19 chapters) and **Power Electronics & Electrical Drives** (11 chapters) with 3D circuit labs',
+        'Trilingual (Chinese / English / German), zero external CDN, offline-capable; includes a self-made promotional film',
+      ],
+    },
+    {
+      title: 'Wortheft Lite — German Vocabulary Learning App (Android + Web)',
+      role: 'Independent project · Developer',
+      repo: 'https://github.com/dannyzhou2004/wortheft-lite',
+      bullets: [
+        'Built an offline-capable German vocabulary app with **2,028 words** across A1–B2, German–Chinese example sentences and local audio',
+        'Ships as an Android APK plus online / offline single-file web editions; supports importing custom word lists',
+      ],
+    },
   ],
   awards: [
     {
@@ -206,6 +224,8 @@ export const en: Resume = {
       group: 'AI & agent tooling',
       items: [
         'DeepSeek Harness',
+        'Codex',
+        'Claude',
         'WorkBuddy',
         'Agentic workflow automation',
         'Independent project delivery',

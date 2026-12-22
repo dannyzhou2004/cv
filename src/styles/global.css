@@ -869,6 +869,35 @@ html[lang^='zh'] .stat-value {
   padding-bottom: 1px;
 }
 
+.project-title {
+  text-wrap: balance;
+  word-break: keep-all;
+}
+
+.project-repo {
+  margin: clamp(0.8rem, 1.6vw, 1.1rem) 0 0;
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.project-repo a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--copper);
+  border-bottom: 1px solid currentColor;
+  padding-bottom: 1px;
+}
+
+.project-repo svg {
+  width: 0.95rem;
+  height: 0.95rem;
+  stroke: currentColor;
+  stroke-width: 1.8;
+}
+
 .project {
   position: relative;
   padding: clamp(1.2rem, 2.8vw, 2.1rem);
