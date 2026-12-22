@@ -136,6 +136,12 @@ export interface UiText {
     playMusic: string;
     /** Toggle label while the music is playing. */
     pauseMusic: string;
+    /** Floating control: scroll together with the music. */
+    autoScroll: string;
+    /** Floating control: stop auto-scrolling. */
+    stopScroll: string;
+    /** Tooltip for the floating scroll control. */
+    autoScrollHint: string;
     /** Footer link under the projects list: "more projects on GitHub". */
     moreProjects: string;
     /** Small footer line: "Last updated". */

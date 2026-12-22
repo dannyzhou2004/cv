@@ -99,6 +99,7 @@ push → GitHub Actions（npm ci → astro build → upload-pages-artifact）→
 | 提示播放 | 页头按钮下方手绘箭头 + 「thunder music......if you want」气泡，滚动后 0.6 s 起淡出 0.9 s |
 | 由小变大、不吓人 | 点击后音量从 0 用 4 s 平方曲线升到 0.294（前两秒几乎听不到） |
 | 可控制 | 页头均衡器按钮：暂停（0.9 s 淡出）/ 继续（重新从 0 淡入）；结尾 3 s 淡出、循环时重新 4 s 淡入 |
+| 自动滚动 | 点击音乐后自动滚动；整页时长 = 音频时长（桌面约 25.8 px/s、手机约 30 px/s）；手动操作即停；静置 5 分钟恢复；右下角浮动按钮可停止/继续 |
 | 不出现 B 站链接/播放器 | 已移除；只有本地音频文件，站点产物 7.21 MB |
 
 ### 5.2 浏览器自动播放策略（已不再依赖）
@@ -131,9 +132,9 @@ push → GitHub Actions（npm ci → astro build → upload-pages-artifact）→
 
 | 指标 | 目标 | 实测 |
 |---|---|---|
-| 首屏 HTML | < 40 KB | `en/index.html` **23.3 KB**、`zh/index.html` 23.0 KB |
-| CSS | ≤ 30 KB | 23.1 KB（含字体 `@font-face` 与打印样式） |
-| 客户端 JS | < 15 KB | **5.1 KB**（gzip ≈ 2 KB），无框架、无 polyfill |
+| 首屏 HTML | < 40 KB | `en/index.html` **约 27 KB**、`zh/index.html` 27.1 KB |
+| CSS | ≤ 30 KB | 约 26 KB（含字体 `@font-face` 与打印样式） |
+| 客户端 JS | < 15 KB | **7.4 KB**（gzip ≈ 3 KB），无框架、无 polyfill |
 | 字体 | ≤ 300 KB | 按 `unicode-range` 只下载 latin 子集，约 200 KB；CJK 用系统字体，0 字节 |
 | 第三方请求 | 0 | 无 CDN、无分析、无 Google Fonts；音频是同源文件 |
 | 音频首屏 | 6.65 MB | `preload="metadata"`：点击播放前不下载整首 |
@@ -172,6 +173,11 @@ push → GitHub Actions（npm ci → astro build → upload-pages-artifact）→
   - 点击按钮暂停：约 1.3 s 后 `paused=true`、音量 0；
   - 滚动页面：音量不自动播放（仍 `paused=true`）；提示在滚动后约 0.6 s 开始淡出，约 1.5 s 完全隐藏；
   - 页面无任何 B 站链接或播放器（0 个）。
+- **自动滚动**（headless Chrome）：
+  - 点击音乐后以 `(scrollHeight − innerHeight) / 音频时长` 匀速滚动：桌面 1440×900 约 **25.8 px/s**（可滚 7,489 px / 290.37 s），手机 390×844 约 **30 px/s**（8,697 px / 290.37 s），整页都约 290 s 滚完；
+  - 滚轮/点击/按键后立即停（标签变「自动滚动」），浮动按钮可恢复/停止；暂停音乐时按钮隐藏；
+  - 5 分钟静置恢复用加速计时验证（测试时把 ≥60 s 定时器映射为 1.2 s）：手动停止后计时到点自动继续；
+  - 修复了移动端横向溢出（`html/body { overflow-x: clip }`，390 px 下 `scrollWidth` 从 461 变为 390），浮动按钮在手机上完整可见。
 - **线上验收**（`https://dannyzhou2004.github.io/cv/`）：`/cv/`、`/cv/en/`、`/cv/zh/`、`favicon.svg`、`404.html` 全部 **200**；页面资源与字体全部 **200**；`/cv/audio/bgm.mp3` 返回 200（`audio/mpeg`）。
 - **子路径部署**：`BASE_PATH=/cv/` 构建，19 个本地资源引用全部带 `/cv/` 前缀且文件存在；根路径构建同样通过。
 - **姓名/隐私**：en `<h1>` = ZHOU YUEYANG、副标题 周悦杨；zh `<h1>` = 周悦杨、副标题 ZHOU YUEYANG；两页各 1 个 `<h1>`；手机号与 `tel:` 链接均不存在。

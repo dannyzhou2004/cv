@@ -226,6 +226,10 @@ function initMusic(): void {
     button.title = playing ? pauseLabel : playLabel;
   };
 
+  const emitState = (): void => {
+    doc.dispatchEvent(new CustomEvent('musicstate', { detail: { playing } }));
+  };
+
   /** Quadratic so the first seconds stay nearly silent, then it grows. */
   const ramp = (to: number, duration: number): void => {
     window.clearInterval(fadeId);
@@ -244,6 +248,7 @@ function initMusic(): void {
       ending = false;
       ramp(0, MUSIC_FADE_OUT_MS);
       setUi();
+      emitState();
       window.setTimeout(() => {
         if (!playing) audio.pause();
       }, MUSIC_FADE_OUT_MS + 80);
@@ -253,6 +258,7 @@ function initMusic(): void {
     ending = false;
     playing = true;
     setUi();
+    emitState();
     audio.muted = false;
     audio.volume = 0;
     void audio
@@ -261,6 +267,7 @@ function initMusic(): void {
       .catch(() => {
         playing = false;
         setUi();
+        emitState();
       });
   });
 
@@ -284,15 +291,185 @@ function initMusic(): void {
       .catch(() => {
         playing = false;
         setUi();
+        emitState();
       });
   });
 
   audio.addEventListener('error', () => {
     playing = false;
     setUi();
+    emitState();
     button.hidden = true;
   });
 
+  setUi();
+}
+
+/* --- auto-scroll (one music track = one full page) ------------------------- */
+
+const AUTOSCROLL_IDLE_RESUME_MS = 5 * 60 * 1000;
+
+function initAutoScroll(): void {
+  const audio = doc.querySelector<HTMLAudioElement>('[data-audio]');
+  const box = doc.querySelector<HTMLElement>('[data-autoscroll]');
+  const button = doc.querySelector<HTMLButtonElement>('[data-autoscroll-toggle]');
+  const label = doc.querySelector<HTMLElement>('[data-autoscroll-label]');
+  if (!audio || !box || !button || !label) return;
+
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const labelAuto = button.dataset.labelAuto ?? 'Auto-scroll';
+  const labelStop = button.dataset.labelStop ?? 'Stop scrolling';
+
+  let musicPlaying = false;
+  let enabled = !reduceMotion;
+  let active = false;
+  let rafId = 0;
+  let lastFrame = 0;
+  let speed = 0;
+  let expectedY = 0;
+  let posY = 0;
+  let idleTimer = 0;
+
+  const maxScroll = (): number =>
+    Math.max(0, doc.documentElement.scrollHeight - window.innerHeight);
+
+  /** `html` has `scroll-behavior: smooth`; auto-scroll must bypass that. */
+  const jump = (y: number): void => {
+    window.scrollTo({ top: y, left: 0, behavior: 'instant' as ScrollBehavior });
+  };
+
+  /** The whole CV is paced to the whole track: one playthrough = one full page. */
+  const computeSpeed = (): void => {
+    const duration = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : 290;
+    speed = maxScroll() / duration;
+  };
+
+  const setUi = (): void => {
+    const scrolling = musicPlaying && enabled && active;
+    box.classList.toggle('is-scrolling', scrolling);
+    button.setAttribute('aria-pressed', scrolling ? 'true' : 'false');
+    label.textContent = scrolling ? labelStop : labelAuto;
+  };
+
+  const stop = (): void => {
+    active = false;
+    if (rafId) cancelAnimationFrame(rafId);
+    rafId = 0;
+    lastFrame = 0;
+    setUi();
+  };
+
+  const clearIdle = (): void => {
+    window.clearTimeout(idleTimer);
+    idleTimer = 0;
+  };
+
+  const scheduleIdleResume = (): void => {
+    clearIdle();
+    if (!musicPlaying || !enabled || active) return;
+    idleTimer = window.setTimeout(() => {
+      if (!musicPlaying || !enabled || active) return;
+      // At the very bottom there is nothing to resume; stay put instead of jumping to the top.
+      if (window.scrollY >= maxScroll() - 2) return;
+      start();
+    }, AUTOSCROLL_IDLE_RESUME_MS);
+  };
+
+  const frame = (now: number): void => {
+    if (!active) return;
+    if (!lastFrame) lastFrame = now;
+    const dt = Math.min(0.1, (now - lastFrame) / 1000);
+    lastFrame = now;
+    const limit = maxScroll();
+    posY = Math.min(limit, posY + speed * dt);
+    expectedY = posY;
+    jump(posY);
+    if (limit > 0 && posY >= limit - 0.5) {
+      stop();
+      return;
+    }
+    rafId = requestAnimationFrame(frame);
+  };
+
+  const start = (): void => {
+    if (!musicPlaying || !enabled || active) return;
+    const limit = maxScroll();
+    if (limit <= 0) return;
+    if (window.scrollY >= limit - 2) jump(0);
+    computeSpeed();
+    if (speed <= 0) return;
+    clearIdle();
+    active = true;
+    posY = window.scrollY;
+    expectedY = posY;
+    lastFrame = 0;
+    setUi();
+    rafId = requestAnimationFrame(frame);
+  };
+
+  const pauseForManual = (): void => {
+    if (!active) return;
+    stop();
+    scheduleIdleResume();
+  };
+
+  button.addEventListener('click', () => {
+    if (!musicPlaying) return;
+    if (active) {
+      enabled = false;
+      clearIdle();
+      stop();
+    } else {
+      enabled = true;
+      start();
+    }
+  });
+
+  // Music on → start scrolling and show the floating control; music off → stop + hide.
+  doc.addEventListener('musicstate', (event) => {
+    const detail = (event as CustomEvent<{ playing: boolean }>).detail;
+    musicPlaying = Boolean(detail?.playing);
+    box.hidden = !musicPlaying;
+    if (musicPlaying) {
+      clearIdle();
+      start();
+    } else {
+      clearIdle();
+      stop();
+    }
+  });
+
+  // Any real input counts as a manual operation: stop and restart the 5 min idle clock.
+  const onManualInput = (event: Event): void => {
+    const target = event.target as Element | null;
+    if (target?.closest?.('[data-autoscroll], [data-music]')) return;
+    if (!musicPlaying) return;
+    if (active) {
+      pauseForManual();
+    } else if (enabled) {
+      scheduleIdleResume();
+    }
+  };
+
+  (['wheel', 'touchstart', 'touchmove', 'pointerdown', 'keydown'] as const).forEach((type) => {
+    window.addEventListener(type, onManualInput, { capture: true, passive: true });
+  });
+
+  // Catch scrolling we did not initiate (scrollbar drag, anchor jumps, find-in-page).
+  window.addEventListener(
+    'scroll',
+    () => {
+      if (!active) return;
+      if (Math.abs(window.scrollY - expectedY) > 3) pauseForManual();
+    },
+    { passive: true },
+  );
+
+  window.addEventListener('resize', () => {
+    if (musicPlaying) computeSpeed();
+  });
+
+  label.textContent = labelAuto;
   setUi();
 }
 
@@ -421,6 +598,7 @@ ready(() => {
   initNav();
   initMusic();
   initMusicHint();
+  initAutoScroll();
   initCopy();
   initPrint();
 });
